@@ -15,9 +15,11 @@ Exact versions live in `gradle/libs.versions.toml` and the lockfiles. Do not dup
 
 ## 🚀 Commands
 
+Use the `Makefile` target when one exists (`make help` lists them). Call `./gradlew` directly only for tasks without a target.
+
 | Task | Command |
 | --- | --- |
-| Full verification (same as CI) | `./gradlew build` |
+| Full verification (same as CI) | `make build` |
 | All tests | `./gradlew test` |
 | One test class | `./gradlew test --tests "dev.lewischan.weatherbot.core.weather.model.ConditionTest"` |
 | Run locally | `make dev-run` |
@@ -61,47 +63,77 @@ Packages under `dev.lewischan.weatherbot` are organized by ownership:
 
 ## 📦 Dependency Updates
 
-Most catalog versions are dynamic (e.g. `4.+`), and the lockfiles pin what is actually used. An update within a range therefore changes only the lockfiles, while a version outside the range is never reported. Check both.
+Goal: stay on the latest stable version of everything, **including new major versions**. Kotlin is the one exception: it follows Spring Boot.
 
-### 1. Check for updates within the allowed ranges
+`gradle/libs.versions.toml` limits each dependency to a range (e.g. `4.+`), and the lockfiles pin the exact version. `make update-dependencies` only updates within those ranges, so check everything below when asked to check for or apply updates.
 
-This resolves the committed build in a temporary copy, leaving the working tree untouched. Run it from the repository root:
+### Libraries within their ranges
 
 ```shell
-tmp=$(mktemp -d)
-git archive HEAD | tar -x -C "$tmp"
-"$tmp/gradlew" -p "$tmp" dependencies --write-locks --refresh-dependencies -q > /dev/null
-for f in *.lockfile; do diff "$f" "$tmp/$f"; done
+make update-dependencies
+git diff -- '*.lockfile'
 ```
 
-No diff output from a successful run means everything is current within its range. `--refresh-dependencies` matters: Gradle otherwise caches dynamic versions for 24 hours.
+No diff means everything is current within its range. Gradle caches dynamic versions for 24 hours, so very recent releases may not appear yet. If asked only to check, report the changes and ask before keeping them.
 
-### 2. Check for updates outside the ranges
+### New major versions
 
-- **Catalog versions**: compare each entry in `[versions]` with the versions listed in its `maven-metadata.xml` on Maven Central (JitPack for `kotlin-telegram-bot`). Do not rely on the `<latest>` or `<release>` fields, which can name a pre-release. `kotlin-lang` is held to a minor version, so new Kotlin minors only show up here.
-- **Gradle**: compare `gradle-wrapper.properties` with <https://services.gradle.org/versions/current>, which also provides the `checksum`.
-- **GitHub Actions**: compare the major versions in `.github/workflows/` with each action's latest release.
-- **Container images**: check the PostgreSQL tag in `docker-compose.yml` and the Temurin tags in `Dockerfile`.
+For each entry in `[versions]`, list the latest stable releases and compare them with the range. For example, for WireMock:
 
-If asked only to check, stop here. Report current version, available version, and whether each update is a patch, minor or major.
+```shell
+curl -fsS https://repo1.maven.org/maven2/org/wiremock/wiremock-standalone/maven-metadata.xml \
+  | grep -oE '<version>[^<]+' | cut -d'>' -f2 | grep -viE 'alpha|beta|rc|-M[0-9]' | sort -V | tail -3
+```
 
-### 3. Apply updates
+- The URL path is the module's group (dots become slashes) followed by its artifact name. `kotlin-telegram-bot` is on `https://jitpack.io` instead of Maven Central.
+- Do not use the `<latest>` or `<release>` fields, which can name a pre-release.
+- To upgrade, read the release notes and migration guide, widen the range in `gradle/libs.versions.toml`, then run `make update-dependencies`. Get the user's approval first, and keep major upgrades separate from routine updates.
 
-- **All updates within the ranges**: `make update-dependencies`. If step 1 found updates that this misses, run `./gradlew dependencies --write-locks --refresh-dependencies` instead.
-- **One dependency**: `./gradlew dependencies --update-locks 'io.mockk:*'`
-- **Outside a range**: read the release notes and migration guide, edit `gradle/libs.versions.toml`, then run `make update-dependencies`. Get the user's approval before a major upgrade, and keep it separate from routine updates.
-- **Gradle**: `make update-gradle new-version=<version> checksum=<sha256>`. Both arguments are required.
+### Kotlin
 
-Rules:
+Keep `kotlin-lang`, which sets both the Kotlin plugins and the language version, in sync with the default of the Spring Boot version in use. Do not move to a newer Kotlin minor or major version before Spring Boot does. Check this after every Spring Boot or Kotlin update:
 
-- Never edit lockfiles by hand. Commit every lockfile that changed.
+```shell
+boot=$(grep -oE 'spring-boot-gradle-plugin:[^=]+' buildscript-gradle.lockfile | cut -d: -f2)
+curl -fsS "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot-dependencies/$boot/spring-boot-dependencies-$boot.pom" | grep '<kotlin.version>'
+grep 'kotlin-gradle-plugin:' buildscript-gradle.lockfile
+```
+
+If the versions differ, change `kotlin-lang` to match Spring Boot and run `make update-dependencies`.
+
+### Gradle
+
+Compare `distributionUrl` in `gradle/wrapper/gradle-wrapper.properties` with the current release:
+
+```shell
+curl -fsS https://services.gradle.org/versions/current | grep -E '"(version|checksum)"'
+```
+
+To upgrade, pass both values: `make update-gradle new-version=<version> checksum=<checksum>`.
+
+### GitHub Actions workflows
+
+List each action used in `.github/workflows/` next to its latest release:
+
+```shell
+grep -rhoE 'uses: [^ ]+' .github/workflows | sort -u | while read -r _ ref; do
+  echo "$ref -> $(gh api "repos/$(echo "${ref%@*}" | cut -d/ -f1,2)/releases/latest" --jq .tag_name </dev/null)"
+done
+```
+
+Workflows pin major versions (e.g. `@v7`), so only a new major needs a change. Read its release notes for breaking changes before updating the workflow.
+
+### Container images
+
+Check Docker Hub for newer PostgreSQL tags (`docker-compose.yml`) and Temurin tags (`Dockerfile`). Keep the Temurin major version in line with `.java-version`.
+
+### Rules and verification
+
+- Never edit lockfiles by hand. Include every lockfile that changed.
 - Catalog entries without a version are managed by the Spring Boot BOM. Do not pin them individually unless there is a specific reason, such as a security fix.
 - Keep each section of the catalog in alphabetical order.
 - `build.gradle.kts` rejects pre-releases with the pattern `Beta|Alpha|RC|M`, which ignores case and matches **any version containing the letter "m"**. If a stable version is unexpectedly rejected, add an exemption next to the existing ones instead of removing the filter.
-
-### 4. Verify
-
-Run `./gradlew build`, then review the lockfile diff for unexpected downgrades, removals or major version changes. Summarize notable changes for the user.
+- After updating, run `make build` and review the lockfile diff for unexpected downgrades or removals. Summarize notable changes for the user.
 
 ## ⚠️ Git & Source Control Rules
 
@@ -116,6 +148,6 @@ Run `./gradlew build`, then review the lockfile diff for unexpected downgrades, 
 
 1. **Research** the relevant services and handlers, and propose a plan for non-trivial changes.
 2. **Implement** the change, adding or updating Kotest specs for any change in behavior.
-3. **Verify** with the narrowest relevant tests while iterating, then run `./gradlew build` before finishing any code or dependency change. Documentation-only changes need neither tests nor a build.
+3. **Verify** with the narrowest relevant tests while iterating, then run `make build` before finishing any code or dependency change. Documentation-only changes need neither tests nor a build.
 4. **Report** what changed and what was verified. If a check could not run (e.g. Docker is unavailable), say so.
 5. **Update this file** when a change makes it inaccurate.
