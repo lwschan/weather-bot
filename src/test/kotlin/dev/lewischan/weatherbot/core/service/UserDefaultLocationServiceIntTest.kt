@@ -15,7 +15,7 @@ class UserDefaultLocationServiceIntTest(
 
     context("when a default location is created") {
         val externalUserId = random.nextLong(1, Long.MAX_VALUE)
-        val user = userService.createUser(externalUserId)
+        val user = userService.findOrCreateUser(externalUserId)
         val location = Location(
             "4 Chome-2-8 Shibakoen, Minato City, Tokyo 105-0011, Japan",
             35.6585848,

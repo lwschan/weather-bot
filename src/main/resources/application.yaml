@@ -78,6 +78,9 @@ telegram-bot:
   use-webhook: ${ENV_TELEGRAM_BOT_USE_WEBHOOK}
   webhook-secret-token: ${ENV_TELEGRAM_BOT_WEBHOOK_SECRET_TOKEN}
 
+user-identity:
+  hmac-key: ${ENV_USER_ID_HMAC_KEY}
+
 ENV_OPEN_METEO_WEATHER_API_BASE_URL: https://api.open-meteo.com
 ENV_OPEN_METEO_AIR_QUALITY_API_BASE_URL: https://air-quality-api.open-meteo.com
 ENV_PIRATE_WEATHER_API_BASE_URL: https://api.pirateweather.net
