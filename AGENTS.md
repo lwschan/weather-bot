@@ -1,75 +1,121 @@
 # Weather Bot for Telegram - Agent Instructions
 
-This guide is for AI agents and developers who are interacting with this repository. It provides context on the architecture, technical stack, and contribution guidelines to ensure consistent and high-quality changes.
+Telegram bot that replies with current weather, forecasts and air quality for a location. This guide covers what agents and developers need to know that is not obvious from the code.
 
 ## 🛠️ Technical Stack
 
-- **Language**: [Kotlin](https://kotlinlang.org/) (JVM)
-- **Java**: 25
-- **Framework**: [Spring Boot](https://spring.io/projects/spring-boot)
-- **Build System**: [Gradle](https://gradle.org/) (with Kotlin DSL and Dependency Locking)
-- **Database**: [PostgreSQL](https://www.postgresql.org/)
-- **Migrations**: [Flyway](https://flywaydb.org/)
-- **Testing**: [Kotest](https://kotest.io/) with [MockK](https://mockk.io/) and [WireMock](https://wiremock.org/)
-- **Integrations**:
-  - **Telegram**: [`kotlin-telegram-bot`](https://github.com/kotlin-telegram-bot/kotlin-telegram-bot)
-  - **Location**: [Google Maps Services SDK](https://github.com/googlemaps/google-maps-services-java)
-  - **Weather**: [OpenMeteo API](https://open-meteo.com/) (Direct REST)
+- **Language / runtime**: Kotlin on Java 25 (`.java-version`)
+- **Framework**: Spring Boot 4 on Jetty (Tomcat is excluded), with virtual threads enabled
+- **Build**: Gradle with Kotlin DSL, a version catalog and strict dependency locking
+- **Database**: PostgreSQL, migrated with Flyway
+- **Testing**: Kotest, MockK and WireMock
+- **Integrations**: Telegram (`kotlin-telegram-bot`), Google Maps (geocoding and places), OpenMeteo and PirateWeather (REST)
+
+Exact versions live in `gradle/libs.versions.toml` and the lockfiles. Do not duplicate them here.
+
+## 🚀 Commands
+
+| Task | Command |
+| --- | --- |
+| Full verification (same as CI) | `./gradlew build` |
+| All tests | `./gradlew test` |
+| One test class | `./gradlew test --tests "dev.lewischan.weatherbot.core.weather.model.ConditionTest"` |
+| Run locally | `make dev-run` |
+| Build local image | `make build-dev-image` |
+
+- **Integration tests need Docker running**: Spring Boot starts PostgreSQL from `docker-compose.yml`. WireMock binds to port 8080, so that port must be free.
+- **`make dev-run` starts a real bot**: it reads `.env.development` (see `.env.example`), connects to Telegram with that token and overwrites the bot's published command list. Ask the user before running it.
+- **CI** builds every PR and runs a SonarCloud scan. Pushes to `main` also publish a container image.
 
 ## 🏗️ Architecture
 
-The project is organized by application core, location, external platform, and provider ownership. Each area retains layered subpackages where appropriate:
+Packages under `dev.lewischan.weatherbot` are organized by ownership:
 
-1.  **Core** (`dev.lewischan.weatherbot.core`): Contains the application entry point and platform-independent configuration, domain entities, models, repositories, services, helpers, extensions, and infrastructure.
-    - Repository implementations use Spring **`JdbcClient`** with manual `ResultSet` mapping rather than ORM frameworks.
-    - `WeatherBotApplication` scans `dev.lewischan.weatherbot` so core, platform, and provider beans are discovered.
-2.  **Core Location and Weather**: Shared location models and services are under `dev.lewischan.weatherbot.core.location`. The weather service contract is under `dev.lewischan.weatherbot.core.weather`, with shared weather models under `dev.lewischan.weatherbot.core.weather.model`.
-3.  **Telegram Platform** (`dev.lewischan.weatherbot.platforms.telegram`): Contains Telegram-specific bot, configuration, controller, error, extension, handler, and service packages. `TelegramBotConfiguration` injects all `CommandHandler` beans and registers them with the bot dispatcher. To add a new command:
-    - Implement `CommandHandler`.
-    - Mark with `@Component`.
-    - It will be automatically registered by `TelegramBotConfiguration` and included in the command list published by `TelegramBot`.
-4.  **Location Providers** (`dev.lewischan.weatherbot.providers.location`): Google Maps configuration and integration are under `dev.lewischan.weatherbot.providers.location.googlemaps`.
-5.  **Weather Providers** (`dev.lewischan.weatherbot.providers.weather`): OpenMeteo and PirateWeather configuration, API models, and service integrations are under `dev.lewischan.weatherbot.providers.weather.openmeteo` and `dev.lewischan.weatherbot.providers.weather.pirateweather`. Telegram handlers select the concrete provider services directly.
-6.  **Tests**: Mirror production ownership, including core weather model tests and provider integration tests under their corresponding packages. Shared integration-test infrastructure is under `dev.lewischan.weatherbot.core.test`.
+| Package | Contents |
+| --- | --- |
+| `core` | Entry point, domain, repositories, services and infrastructure. Platform-independent. |
+| `core.location`, `core.weather` | `LocationService` and `WeatherService` contracts and their shared models |
+| `platforms.telegram` | Bot setup, webhook controller, command handlers and Telegram extensions |
+| `providers.location.googlemaps` | Google Maps implementation of `LocationService` |
+| `providers.weather.openmeteo`, `providers.weather.pirateweather` | Weather API configuration, response models and `WeatherService` implementations |
+
+- `core` must not depend on `platforms` or `providers`.
+- Telegram handlers inject concrete weather services (e.g. `OpenMeteoWeatherService`), because `WeatherService` has more than one implementation.
+- Tests mirror the production packages. Shared test infrastructure is in `core.test`.
+
+### Adding a Telegram command
+
+1. Extend the abstract class `CommandHandler`, or `BaseCurrentWeatherCommandHandler` / `BaseForecastWeatherCommandHandler` for weather commands.
+2. Annotate it with `@Component`. It is then registered with the dispatcher and published in the command list automatically.
+3. Check the ordering in `HelpCommandHandler`, which sorts some commands explicitly.
 
 ## 🔑 Key Conventions
 
-- **Kotlin Extensions**: Use established extensions in `dev.lewischan.weatherbot.core.extension` and platform-specific extensions such as `dev.lewischan.weatherbot.platforms.telegram.extension` for idiomatic code.
-  - e.g., Use `Bot.replyMessage` instead of the raw Telegram SDK call for consistent error handling.
-- **Dependency Updates**: Use `make update-dependencies` after modifying `gradle/libs.versions.toml` or dependency declarations.
-  - **Note**: This project uses **STRICT dependency locking**. Keep `gradle.lockfile`, `buildscript-gradle.lockfile`, and `settings-gradle.lockfile` in sync with dependency changes.
-- **Database Migrations**: Add new SQL scripts to `src/main/resources/db/migration/` using the `V<N>__<description>.sql` format.
-- **Testing**:
-  - Unit tests use Kotest and MockK.
-  - Integration tests extend `BaseIntTest` for pre-configured Spring context.
-  - **WireMock Assets**: External API mocks (JSON) are located in `src/test/resources/`.
-- **External APIs**:
-  - Use the established `RestClient` pattern or official SDKs.
-  - **Google Maps Platform (GMP)**:
-    - **Best Practices**: Always prioritize the official Google Maps Services Java SDK.
-    - **Documentation**: Agents should use available documentation retrieval tools to verify current API capabilities before implementation.
-    - **Security**: Never hardcode API keys. Use the established `GoogleMapsServicesProperties` configuration.
+- **Telegram replies**: use the `Bot.replyMessage` extension, not `sendMessage`. It throws on API errors instead of silently ignoring them.
+- **Repositories**: use Spring `JdbcClient` with manual `ResultSet` mapping. Do not introduce an ORM.
+- **REST clients**: follow the `RestClient` setup in `OpenMeteoApiConfiguration`, including timeouts.
+- **Google Maps**: use the official SDKs, `google-maps-services` for geocoding and `google-maps-places` for places. Reading a new place field also requires adding it to the field mask in `GoogleMapsServicesConfiguration`. Check current documentation before changing API usage.
+- **Configuration**: bind settings through `@ConfigurationProperties` classes and `ENV_*` variables. Never hardcode API keys, and never print or commit `.env.development`. Add new variables to `.env.example`, and to `application-test.yaml` if tests need them.
+- **Migrations**: add `V<N>__<description>.sql` to `src/main/resources/db/migration/`. Never edit an existing migration.
+- **Tests**: unit tests are named `*Test`. Integration tests are named `*IntTest` and extend `BaseIntTest` when they need the shared Spring context. Mocked API responses (JSON) are in `src/test/resources/`. Tests must not call real external APIs.
 
-## 🚀 Development Workflows
+## 📦 Dependency Updates
 
-- **CI/CD**: GitHub Actions runs on every PR. **SonarCloud** provides quality gate analysis.
-- **Environment**: Configuration is managed via `application.yaml` and profile-specific overrides (e.g., `application-development.yaml`).
-- **Local Run**: `make dev-run` (uses `development` profile).
-- **Build**: `make build` or `./gradlew build`.
-- **Docker**: `make build-dev-image` to build a local image for testing.
+Most catalog versions are dynamic (e.g. `4.+`), and the lockfiles pin what is actually used. An update within a range therefore changes only the lockfiles, while a version outside the range is never reported. Check both.
+
+### 1. Check for updates within the allowed ranges
+
+This resolves the committed build in a temporary copy, leaving the working tree untouched. Run it from the repository root:
+
+```shell
+tmp=$(mktemp -d)
+git archive HEAD | tar -x -C "$tmp"
+"$tmp/gradlew" -p "$tmp" dependencies --write-locks --refresh-dependencies -q > /dev/null
+for f in *.lockfile; do diff "$f" "$tmp/$f"; done
+```
+
+No diff output from a successful run means everything is current within its range. `--refresh-dependencies` matters: Gradle otherwise caches dynamic versions for 24 hours.
+
+### 2. Check for updates outside the ranges
+
+- **Catalog versions**: compare each entry in `[versions]` with the versions listed in its `maven-metadata.xml` on Maven Central (JitPack for `kotlin-telegram-bot`). Do not rely on the `<latest>` or `<release>` fields, which can name a pre-release. `kotlin-lang` is held to a minor version, so new Kotlin minors only show up here.
+- **Gradle**: compare `gradle-wrapper.properties` with <https://services.gradle.org/versions/current>, which also provides the `checksum`.
+- **GitHub Actions**: compare the major versions in `.github/workflows/` with each action's latest release.
+- **Container images**: check the PostgreSQL tag in `docker-compose.yml` and the Temurin tags in `Dockerfile`.
+
+If asked only to check, stop here. Report current version, available version, and whether each update is a patch, minor or major.
+
+### 3. Apply updates
+
+- **All updates within the ranges**: `make update-dependencies`. If step 1 found updates that this misses, run `./gradlew dependencies --write-locks --refresh-dependencies` instead.
+- **One dependency**: `./gradlew dependencies --update-locks 'io.mockk:*'`
+- **Outside a range**: read the release notes and migration guide, edit `gradle/libs.versions.toml`, then run `make update-dependencies`. Get the user's approval before a major upgrade, and keep it separate from routine updates.
+- **Gradle**: `make update-gradle new-version=<version> checksum=<sha256>`. Both arguments are required.
+
+Rules:
+
+- Never edit lockfiles by hand. Commit every lockfile that changed.
+- Catalog entries without a version are managed by the Spring Boot BOM. Do not pin them individually unless there is a specific reason, such as a security fix.
+- Keep each section of the catalog in alphabetical order.
+- `build.gradle.kts` rejects pre-releases with the pattern `Beta|Alpha|RC|M`, which ignores case and matches **any version containing the letter "m"**. If a stable version is unexpectedly rejected, add an exemption next to the existing ones instead of removing the filter.
+
+### 4. Verify
+
+Run `./gradlew build`, then review the lockfile diff for unexpected downgrades, removals or major version changes. Summarize notable changes for the user.
 
 ## ⚠️ Git & Source Control Rules
 
-- **No Automatic Commits/Pushes**: **NEVER** commit or push changes automatically unless explicitly directed by the user.
-- **Branching Strategy**: **NEVER** make changes directly on `main`. If currently on `main`, create a focused branch before editing. Continue on an existing user-created feature branch unless directed otherwise.
-- **Working Tree Safety**: Preserve unrelated user changes. Do not overwrite or revert files outside the requested scope.
-- **Destructive Commands**: Do not use destructive Git commands such as `git reset --hard` or `git checkout --` unless the user explicitly requests them.
-- **Review**: Always propose a plan and show the diff before asking to commit.
+- **Never commit or push** unless the user explicitly asks.
+- **Never change files on `main`**. Create a focused branch first, or continue on the user's existing feature branch.
+- **Preserve unrelated user changes**. Do not overwrite or revert files outside the requested scope.
+- **No destructive Git commands**, such as `git reset --hard` or `git checkout --`, unless the user explicitly requests them.
+- **Show the diff** before asking to commit.
+- **Commit messages** use a conventional prefix, e.g. `feat:`, `refactor:`, `chore:`.
 
 ## 🤖 Agent Workflow
 
-When making changes:
-1.  **Research**: Map the relevant services and handlers.
-2.  **Strategy**: Plan implementation, including necessary model changes and service updates.
-3.  **Tests**: Add or update Kotest specs for behavioral changes. Documentation-only and other non-behavioral changes do not require new tests.
-4.  **Verification**: Run the narrowest relevant checks while iterating, then run `./gradlew build` for code changes. `./gradlew test` runs both unit tests and `*IntTest` integration tests but does not replace the complete build verification.
+1. **Research** the relevant services and handlers, and propose a plan for non-trivial changes.
+2. **Implement** the change, adding or updating Kotest specs for any change in behavior.
+3. **Verify** with the narrowest relevant tests while iterating, then run `./gradlew build` before finishing any code or dependency change. Documentation-only changes need neither tests nor a build.
+4. **Report** what changed and what was verified. If a check could not run (e.g. Docker is unavailable), say so.
+5. **Update this file** when a change makes it inaccurate.
