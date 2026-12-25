@@ -63,7 +63,7 @@ Packages under `dev.lewischan.weatherbot` are organized by ownership:
 
 ## 📦 Dependency Updates
 
-Goal: stay on the latest stable version of everything, **including new major versions**. Kotlin is the one exception: it follows Spring Boot.
+Goal: stay on the latest stable version of everything, **including new major versions**. The exceptions are Kotlin and other dependencies managed by Spring Boot, which follow the Spring Boot version.
 
 `gradle/libs.versions.toml` limits each dependency to a range (e.g. `4.+`), and the lockfiles pin the exact version. `make update-dependencies` only updates within those ranges, so check everything below when asked to check for or apply updates.
 
@@ -130,7 +130,7 @@ Check Docker Hub for newer PostgreSQL tags (`docker-compose.yml`) and Temurin ta
 ### Rules and verification
 
 - Never edit lockfiles by hand. Include every lockfile that changed.
-- Catalog entries without a version are managed by the Spring Boot BOM. Do not pin them individually unless there is a specific reason, such as a security fix.
+- Catalog entries without a version are managed by the Spring Boot BOM. Do not pin them individually. If one needs a security fix that Spring Boot does not include yet, ask the user to evaluate whether an override is required.
 - Keep each section of the catalog in alphabetical order.
 - `build.gradle.kts` rejects pre-releases with the pattern `Beta|Alpha|RC|M`, which ignores case and matches **any version containing the letter "m"**. If a stable version is unexpectedly rejected, add an exemption next to the existing ones instead of removing the filter.
 - After updating, run `make build` and review the lockfile diff for unexpected downgrades or removals. Summarize notable changes for the user.
