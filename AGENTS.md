@@ -81,7 +81,7 @@ No diff means everything is current within its range. Gradle caches dynamic vers
 For each entry in `[versions]`, list the latest stable releases and compare them with the range. For example, for WireMock:
 
 ```shell
-curl -fsS https://repo1.maven.org/maven2/org/wiremock/wiremock-standalone/maven-metadata.xml \
+curl -fsS https://repo.maven.apache.org/maven2/org/wiremock/wiremock-standalone/maven-metadata.xml \
   | grep -oE '<version>[^<]+' | cut -d'>' -f2 | grep -viE 'alpha|beta|rc|-M[0-9]' | sort -V | tail -3
 ```
 
@@ -95,7 +95,7 @@ Keep `kotlin-lang`, which sets both the Kotlin plugins and the language version,
 
 ```shell
 boot=$(grep -oE 'spring-boot-gradle-plugin:[^=]+' buildscript-gradle.lockfile | cut -d: -f2)
-curl -fsS "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot-dependencies/$boot/spring-boot-dependencies-$boot.pom" | grep '<kotlin.version>'
+curl -fsS "https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-dependencies/$boot/spring-boot-dependencies-$boot.pom" | grep '<kotlin.version>'
 grep 'kotlin-gradle-plugin:' buildscript-gradle.lockfile
 ```
 
