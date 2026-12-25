@@ -63,7 +63,7 @@ Packages under `dev.lewischan.weatherbot` are organized by ownership:
 
 ## 📦 Dependency Updates
 
-Goal: stay on the latest stable version of everything, **including new major versions**. The exception is Kotlin and every other dependency managed by Spring Boot: these stay on the version Spring Boot bundles.
+Goal: stay on the latest stable version of everything, **including new major versions**. The exceptions are Kotlin and other dependencies managed by Spring Boot, which follow the Spring Boot version.
 
 `gradle/libs.versions.toml` limits each dependency to a range (e.g. `4.+`), and the lockfiles pin the exact version. `make update-dependencies` only updates within those ranges, so check everything below when asked to check for or apply updates.
 
@@ -89,16 +89,9 @@ curl -fsS https://repo.maven.apache.org/maven2/org/wiremock/wiremock-standalone/
 - Do not use the `<latest>` or `<release>` fields, which can name a pre-release.
 - To upgrade, read the release notes and migration guide, widen the range in `gradle/libs.versions.toml`, then run `make update-dependencies`. Get the user's approval first, and keep major upgrades separate from routine updates.
 
-### Spring Boot managed dependencies
-
-**Never override a version managed by Spring Boot**, not even for a newer release or a security fix. These dependencies are updated only by updating Spring Boot. If one needs a fix sooner, tell the user instead of overriding it.
-
-- Managed dependencies have no version in `gradle/libs.versions.toml` (e.g. Flyway, Jackson, PostgreSQL driver). Do not add one there, in `build.gradle.kts`, or through a version property or resolution rule.
-- When adding a dependency, declare it without a version first. If it resolves, Spring Boot manages it, so leave the version out.
-
 ### Kotlin
 
-Kotlin is also managed by Spring Boot, but its Gradle plugins need an explicit version. Keep `kotlin-lang`, which sets both the Kotlin plugins and the language version, in sync with the default of the Spring Boot version in use. Do not move to a newer Kotlin minor or major version before Spring Boot does. Check this after every Spring Boot or Kotlin update:
+Keep `kotlin-lang`, which sets both the Kotlin plugins and the language version, in sync with the default of the Spring Boot version in use. Do not move to a newer Kotlin minor or major version before Spring Boot does. Check this after every Spring Boot or Kotlin update:
 
 ```shell
 boot=$(grep -oE 'spring-boot-gradle-plugin:[^=]+' buildscript-gradle.lockfile | cut -d: -f2)
@@ -137,6 +130,7 @@ Check Docker Hub for newer PostgreSQL tags (`docker-compose.yml`) and Temurin ta
 ### Rules and verification
 
 - Never edit lockfiles by hand. Include every lockfile that changed.
+- Catalog entries without a version are managed by the Spring Boot BOM. Do not pin them individually. If one needs a security fix that Spring Boot does not include yet, ask the user to evaluate whether an override is required.
 - Keep each section of the catalog in alphabetical order.
 - `build.gradle.kts` rejects pre-releases with the pattern `Beta|Alpha|RC|M`, which ignores case and matches **any version containing the letter "m"**. If a stable version is unexpectedly rejected, add an exemption next to the existing ones instead of removing the filter.
 - After updating, run `make build` and review the lockfile diff for unexpected downgrades or removals. Summarize notable changes for the user.
