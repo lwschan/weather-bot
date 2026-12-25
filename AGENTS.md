@@ -55,6 +55,7 @@ Packages under `dev.lewischan.weatherbot` are organized by ownership:
 
 - **Telegram replies**: use the `Bot.replyMessage` extension, not `sendMessage`. It throws on API errors instead of silently ignoring them.
 - **Repositories**: use Spring `JdbcClient` with manual `ResultSet` mapping. Do not introduce an ORM.
+- **User identities**: `users` holds only internal IDs, and `user_identities` links them to platform accounts. Look users up through `UserService`, which stores external user IDs only as HMAC-SHA-256 hashes. Never store or log raw external user IDs. Changing `ENV_USER_ID_HMAC_KEY`, the hash input or an `ExternalPlatform` name disconnects existing users from their data.
 - **REST clients**: follow the `RestClient` setup in `OpenMeteoApiConfiguration`, including timeouts.
 - **Google Maps**: use the official SDKs, `google-maps-services` for geocoding and `google-maps-places` for places. Reading a new place field also requires adding it to the field mask in `GoogleMapsServicesConfiguration`. Check current documentation before changing API usage.
 - **Configuration**: bind settings through `@ConfigurationProperties` classes and `ENV_*` variables. Never hardcode API keys, and never print or commit `.env.development`. Add new variables to `.env.example`, and to `application-test.yaml` if tests need them.

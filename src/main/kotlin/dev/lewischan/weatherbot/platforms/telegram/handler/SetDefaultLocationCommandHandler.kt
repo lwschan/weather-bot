@@ -41,9 +41,7 @@ class SetDefaultLocationCommandHandler(
             return
         }
 
-        val externalUserId = message.from!!.id
-        val user = telegramUserService.findByExternalUserId(externalUserId)
-            ?: telegramUserService.createUser(externalUserId)
+        val user = telegramUserService.findOrCreateUser(message.from!!.id)
 
         userDefaultLocationService.save(user.id, geocodeLocation)
         getBot().replyMessage(

@@ -2,41 +2,60 @@ package dev.lewischan.weatherbot.core.repository
 
 import dev.lewischan.weatherbot.core.domain.ExternalPlatform
 import dev.lewischan.weatherbot.core.test.BaseIntTest
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.longs.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.shouldNotBe
-import java.util.*
+import org.springframework.dao.DuplicateKeyException
+import org.springframework.jdbc.core.simple.JdbcClient
+import kotlin.random.Random
 
 class UserRepositoryIntTest(
-    private val userRepository: UserRepository
+    private val userRepository: UserRepository,
+    private val jdbcClient: JdbcClient
 ) : BaseIntTest({
 
-    test("create user should create user successfully") {
-        val externalUserId = UUID.randomUUID()
-        val user = userRepository.createUser(
-            ExternalPlatform.TELEGRAM, externalUserId
-        )
-        user.id shouldBeGreaterThan 0
-        user.externalPlatform shouldBe ExternalPlatform.TELEGRAM
-        user.externalUserId shouldBe externalUserId
+    fun countUsers(): Long = jdbcClient.sql("SELECT COUNT(*) FROM users").query(Long::class.java).single()
+
+    test("created user should be found by its identity") {
+        val hash = Random.nextBytes(32)
+        val createdUser = userRepository.createUser(ExternalPlatform.TELEGRAM, hash)
+
+        createdUser.id shouldBeGreaterThan 0
+        userRepository.findByExternalUserIdHash(ExternalPlatform.TELEGRAM, hash) shouldBe createdUser
     }
 
-    test("when exists findUserByExternalUserId should return user") {
-        val externalUserId = UUID.randomUUID()
-        val createdUser = userRepository.createUser(
-            ExternalPlatform.TELEGRAM, externalUserId
-        )
-        val user = userRepository.findByExternalUserId(ExternalPlatform.TELEGRAM, externalUserId)
-        user shouldNotBe null
-        user!!.id shouldBe createdUser.id
-        user.externalPlatform shouldBe createdUser.externalPlatform
-        user.externalUserId shouldBe createdUser.externalUserId
+    test("creating a duplicate identity should fail without leaving behind a user") {
+        val hash = Random.nextBytes(32)
+        userRepository.createUser(ExternalPlatform.TELEGRAM, hash)
+        val userCount = countUsers()
+
+        shouldThrow<DuplicateKeyException> {
+            userRepository.createUser(ExternalPlatform.TELEGRAM, hash)
+        }
+        countUsers() shouldBe userCount
     }
 
-    test("when not exist findUserByExternalUserId should return null") {
-        val userId = UUID.randomUUID()
-        val user = userRepository.findByExternalUserId(ExternalPlatform.TELEGRAM, userId)
-        user shouldBe null
+    test("identities on different platforms should resolve to the same user") {
+        val telegramHash = Random.nextBytes(32)
+        val otherHash = Random.nextBytes(32)
+        val user = userRepository.createUser(ExternalPlatform.TELEGRAM, telegramHash)
+
+        // Only one platform exists in the enum, so the second identity is inserted and read directly.
+        jdbcClient.sql(
+            "INSERT INTO user_identities (user_id, external_platform, external_user_id_hash) " +
+                    "VALUES (:userId, 'OTHER', :hash)"
+        ).param("userId", user.id).param("hash", otherHash).update()
+
+        jdbcClient.sql("SELECT user_id FROM user_identities WHERE external_platform = 'OTHER' AND external_user_id_hash = :hash")
+            .param("hash", otherHash)
+            .query(Long::class.java)
+            .single() shouldBe user.id
+        userRepository.findByExternalUserIdHash(ExternalPlatform.TELEGRAM, telegramHash) shouldBe user
+        userRepository.findByExternalUserIdHash(ExternalPlatform.TELEGRAM, otherHash) shouldBe null
+    }
+
+    test("unknown identity should return null") {
+        userRepository.findByExternalUserIdHash(ExternalPlatform.TELEGRAM, Random.nextBytes(32)) shouldBe null
     }
 
 })

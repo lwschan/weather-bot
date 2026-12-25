@@ -6,47 +6,42 @@ import dev.lewischan.weatherbot.core.extension.unwrap
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
 import java.sql.ResultSet
-import java.util.*
 
 @Component
 class UserRepositoryImpl(val jdbcClient: JdbcClient) : UserRepository {
 
-    override fun findByExternalUserId(
+    override fun findByExternalUserIdHash(
         externalPlatform: ExternalPlatform,
-        externalUserId: UUID
+        externalUserIdHash: ByteArray
     ): User? {
-        return jdbcClient.sql(FIND_USER_BY_EXTERNAL_PLATFORM_ID)
+        return jdbcClient.sql(FIND_USER_BY_IDENTITY)
             .param("externalPlatform", externalPlatform.name)
-            .param("externalUserId", externalUserId)
+            .param("externalUserIdHash", externalUserIdHash)
             .query(userMapper())
             .optional()
             .unwrap()
     }
 
-    override fun createUser(externalPlatform: ExternalPlatform, externalUserId: UUID): User {
-        val userId = jdbcClient.sql(CREATE_USER)
+    override fun createUser(externalPlatform: ExternalPlatform, externalUserIdHash: ByteArray): User {
+        return jdbcClient.sql(CREATE_USER_WITH_IDENTITY)
             .param("externalPlatform", externalPlatform.name)
-            .param("externalUserId", externalUserId)
-            .query(Long::class.java)
-            .single()
-
-        return jdbcClient.sql(FIND_USER_BY_ID)
-            .param("id", userId)
+            .param("externalUserIdHash", externalUserIdHash)
             .query(userMapper())
             .single()
     }
 
     companion object {
-        const val FIND_USER_BY_EXTERNAL_PLATFORM_ID = "SELECT * FROM users WHERE external_platform = :externalPlatform AND external_user_id = :externalUserId"
-        const val CREATE_USER = "INSERT INTO users (external_platform, external_user_id) VALUES (:externalPlatform, :externalUserId) RETURNING id"
-        const val FIND_USER_BY_ID = "SELECT * FROM users WHERE id = :id"
+        const val FIND_USER_BY_IDENTITY = "SELECT user_id FROM user_identities " +
+                "WHERE external_platform = :externalPlatform AND external_user_id_hash = :externalUserIdHash"
+
+        // A single statement, so that a duplicate identity does not leave behind a user without identities.
+        const val CREATE_USER_WITH_IDENTITY = "WITH new_user AS (INSERT INTO users DEFAULT VALUES RETURNING id) " +
+                "INSERT INTO user_identities (user_id, external_platform, external_user_id_hash) " +
+                "SELECT id, :externalPlatform, :externalUserIdHash FROM new_user " +
+                "RETURNING user_id"
 
         fun userMapper(): (rs: ResultSet, _: Int) -> User {
-            return { rs: ResultSet, _: Int -> User(
-                rs.getLong("id"),
-                enumValueOf<ExternalPlatform>(rs.getString("external_platform")),
-                rs.getObject("external_user_id", UUID::class.java)
-            ) }
+            return { rs: ResultSet, _: Int -> User(rs.getLong("user_id")) }
         }
     }
 }
