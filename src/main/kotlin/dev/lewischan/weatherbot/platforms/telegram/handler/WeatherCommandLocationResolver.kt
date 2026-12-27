@@ -4,17 +4,18 @@ import com.github.kotlintelegrambot.Bot
 import com.github.kotlintelegrambot.entities.ChatId
 import com.github.kotlintelegrambot.entities.Message
 import com.github.kotlintelegrambot.entities.ReplyParameters
+import dev.lewischan.weatherbot.core.domain.ExternalPlatform
 import dev.lewischan.weatherbot.core.location.Location
 import dev.lewischan.weatherbot.core.location.LocationService
 import dev.lewischan.weatherbot.core.service.UserDefaultLocationService
+import dev.lewischan.weatherbot.core.service.UserService
 import dev.lewischan.weatherbot.platforms.telegram.extension.replyMessage
-import dev.lewischan.weatherbot.platforms.telegram.service.TelegramUserService
 import org.springframework.stereotype.Component
 
 @Component
 class WeatherCommandLocationResolver(
     private val userDefaultLocationService: UserDefaultLocationService,
-    private val telegramUserService: TelegramUserService,
+    private val userService: UserService,
     private val locationService: LocationService
 ) {
     fun resolve(bot: Bot, message: Message, address: String?): Location? {
@@ -33,7 +34,7 @@ class WeatherCommandLocationResolver(
             return null
         }
 
-        val user = telegramUserService.findByExternalUserId(externalUserId)
+        val user = userService.findByExternalUserId(ExternalPlatform.TELEGRAM, externalUserId.toString())
         val location = user?.let { userDefaultLocationService.findByUserId(it.id)?.location }
         if (location == null) sendMissingDefaultLocationMessage(bot, message)
         return location
