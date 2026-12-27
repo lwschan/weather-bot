@@ -4,7 +4,8 @@ logging:
 
 management:
   tracing:
-    enabled: false
+    export:
+      enabled: false
 
 spring:
   docker:
