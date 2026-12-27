@@ -12,11 +12,16 @@ class ExternalUserIdHasher(properties: UserIdentityProperties) {
 
     private val key = SecretKeySpec(decodeKey(properties.hmacKey), ALGORITHM)
 
-    fun hash(externalPlatform: ExternalPlatform, externalUserId: String): ByteArray {
+    /**
+     * Returns the HMAC-SHA-256 hash in standard Base64 with padding. Stored hashes are matched as text, so the
+     * encoding must not change.
+     */
+    fun hash(externalPlatform: ExternalPlatform, externalUserId: String): String {
         // Mac is not thread-safe, so a new instance is used for each hash.
         val mac = Mac.getInstance(ALGORITHM)
         mac.init(key)
-        return mac.doFinal("${externalPlatform.name}:$externalUserId".toByteArray())
+        val hash = mac.doFinal("${externalPlatform.name}:$externalUserId".toByteArray())
+        return Base64.getEncoder().encodeToString(hash)
     }
 
     private fun decodeKey(encodedKey: String): ByteArray {

@@ -13,7 +13,7 @@ import org.springframework.dao.DuplicateKeyException
 class UserServiceTest : FunSpec({
 
     test("findOrCreateUser should return the existing user when another request creates it first") {
-        val hash = ByteArray(32)
+        val hash = "hash"
         val hasher = mockk<ExternalUserIdHasher>()
         val repository = mockk<UserRepository>()
         every { hasher.hash(ExternalPlatform.TELEGRAM, "1") } returns hash

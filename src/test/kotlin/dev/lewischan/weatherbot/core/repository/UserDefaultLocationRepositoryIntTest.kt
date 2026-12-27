@@ -8,7 +8,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import org.springframework.beans.factory.annotation.Autowired
 import java.security.SecureRandom
-import kotlin.random.Random
+import java.util.UUID
 
 class UserDefaultLocationRepositoryIntTest @Autowired constructor(
     private val userDefaultLocationRepository: UserDefaultLocationRepository,
@@ -16,7 +16,7 @@ class UserDefaultLocationRepositoryIntTest @Autowired constructor(
 ) : BaseIntTest({
 
     context("when user default location is created") {
-        val externalUserIdHash = Random.nextBytes(32)
+        val externalUserIdHash = UUID.randomUUID().toString()
         val user = userRepository.createUser(
             ExternalPlatform.TELEGRAM, externalUserIdHash
         )

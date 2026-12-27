@@ -7,7 +7,7 @@ import io.kotest.matchers.longs.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.jdbc.core.simple.JdbcClient
-import kotlin.random.Random
+import java.util.UUID
 
 class UserRepositoryIntTest(
     private val userRepository: UserRepository,
@@ -17,7 +17,7 @@ class UserRepositoryIntTest(
     fun countUsers(): Long = jdbcClient.sql("SELECT COUNT(*) FROM users").query(Long::class.java).single()
 
     test("created user should be found by its identity") {
-        val hash = Random.nextBytes(32)
+        val hash = UUID.randomUUID().toString()
         val createdUser = userRepository.createUser(ExternalPlatform.TELEGRAM, hash)
 
         createdUser.id shouldBeGreaterThan 0
@@ -25,7 +25,7 @@ class UserRepositoryIntTest(
     }
 
     test("creating a duplicate identity should fail without leaving behind a user") {
-        val hash = Random.nextBytes(32)
+        val hash = UUID.randomUUID().toString()
         userRepository.createUser(ExternalPlatform.TELEGRAM, hash)
         val userCount = countUsers()
 
@@ -36,8 +36,8 @@ class UserRepositoryIntTest(
     }
 
     test("identities on different platforms should resolve to the same user") {
-        val telegramHash = Random.nextBytes(32)
-        val otherHash = Random.nextBytes(32)
+        val telegramHash = UUID.randomUUID().toString()
+        val otherHash = UUID.randomUUID().toString()
         val user = userRepository.createUser(ExternalPlatform.TELEGRAM, telegramHash)
 
         // Only one platform exists in the enum, so the second identity is inserted and read directly.
@@ -55,7 +55,7 @@ class UserRepositoryIntTest(
     }
 
     test("unknown identity should return null") {
-        userRepository.findByExternalUserIdHash(ExternalPlatform.TELEGRAM, Random.nextBytes(32)) shouldBe null
+        userRepository.findByExternalUserIdHash(ExternalPlatform.TELEGRAM, UUID.randomUUID().toString()) shouldBe null
     }
 
 })

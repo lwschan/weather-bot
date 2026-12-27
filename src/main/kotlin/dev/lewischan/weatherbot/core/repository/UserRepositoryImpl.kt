@@ -12,7 +12,7 @@ class UserRepositoryImpl(val jdbcClient: JdbcClient) : UserRepository {
 
     override fun findByExternalUserIdHash(
         externalPlatform: ExternalPlatform,
-        externalUserIdHash: ByteArray
+        externalUserIdHash: String
     ): User? {
         return jdbcClient.sql(FIND_USER_BY_IDENTITY)
             .param("externalPlatform", externalPlatform.name)
@@ -22,7 +22,7 @@ class UserRepositoryImpl(val jdbcClient: JdbcClient) : UserRepository {
             .unwrap()
     }
 
-    override fun createUser(externalPlatform: ExternalPlatform, externalUserIdHash: ByteArray): User {
+    override fun createUser(externalPlatform: ExternalPlatform, externalUserIdHash: String): User {
         return jdbcClient.sql(CREATE_USER_WITH_IDENTITY)
             .param("externalPlatform", externalPlatform.name)
             .param("externalUserIdHash", externalUserIdHash)

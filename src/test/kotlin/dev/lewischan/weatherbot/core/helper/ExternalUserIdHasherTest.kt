@@ -18,15 +18,15 @@ class ExternalUserIdHasherTest : FunSpec({
     test("hash should match an HMAC-SHA-256 value computed with OpenSSL") {
         val hash = hasher(testKey).hash(ExternalPlatform.TELEGRAM, "129847128")
 
-        hash.toHexString() shouldBe "ecca248379fa0cc4576a61cc0985fddf848a027e5b89c38df47d8f8823f58dc9"
+        hash shouldBe "7Mokg3n6DMRXamHMCYX934SKAn5bicON9H2PiCP1jck="
     }
 
     test("hash should depend on the external user ID and the key") {
         val otherKey = Base64.getEncoder().encodeToString(ByteArray(32))
-        val hash = hasher(testKey).hash(ExternalPlatform.TELEGRAM, "129847128").toHexString()
+        val hash = hasher(testKey).hash(ExternalPlatform.TELEGRAM, "129847128")
 
-        hasher(testKey).hash(ExternalPlatform.TELEGRAM, "89174194").toHexString() shouldNotBe hash
-        hasher(otherKey).hash(ExternalPlatform.TELEGRAM, "129847128").toHexString() shouldNotBe hash
+        hasher(testKey).hash(ExternalPlatform.TELEGRAM, "89174194") shouldNotBe hash
+        hasher(otherKey).hash(ExternalPlatform.TELEGRAM, "129847128") shouldNotBe hash
     }
 
     context("invalid keys should be rejected without exposing them") {
