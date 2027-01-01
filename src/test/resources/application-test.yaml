@@ -4,7 +4,8 @@ logging:
 
 management:
   tracing:
-    enabled: false
+    export:
+      enabled: false
 
 spring:
   docker:
@@ -29,6 +30,8 @@ ENV_TELEGRAM_BOT_API_TOKEN: 123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ123456
 ENV_TELEGRAM_BOT_SERVER_HOSTNAME: localhost
 ENV_TELEGRAM_BOT_USE_WEBHOOK: true
 ENV_TELEGRAM_BOT_WEBHOOK_SECRET_TOKEN: 6879e9ec-063e-4e9f-be47-d1982bf340fa
+
+ENV_USER_ID_HMAC_KEY: dGVzdC11c2VyLWlkLWhtYWMta2V5LTMyLWJ5dGVzISE=
 
 ENV_PIRATE_WEATHER_API_KEY: test-pirate-weather-api-key
 

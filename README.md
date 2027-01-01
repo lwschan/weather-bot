@@ -37,4 +37,19 @@ ENV_TELEGRAM_BOT_API_TOKEN=telegram-bot-api-token
 ENV_TELEGRAM_BOT_SERVER_HOSTNAME=telegram-bot-server-hostname
 ENV_TELEGRAM_BOT_USE_WEBHOOK=true-or-false
 ENV_TELEGRAM_BOT_WEBHOOK_SECRET_TOKEN=secret-token
+
+# User Identity Configuration
+ENV_USER_ID_HMAC_KEY=base64-encoded-32-byte-key
 ```
+
+### User ID HMAC key
+
+External user IDs (e.g. Telegram user IDs) are only stored as HMAC-SHA-256 hashes. Generate a separate key for each
+environment:
+
+```shell
+openssl rand -base64 32
+```
+
+Back up the production key separately from the database, and do not change it. If the key is lost or changed, existing
+users can no longer be matched to their saved data.

@@ -4,9 +4,10 @@ import com.github.kotlintelegrambot.Bot
 import com.github.kotlintelegrambot.entities.ChatId
 import com.github.kotlintelegrambot.entities.Message
 import com.github.kotlintelegrambot.entities.ReplyParameters
+import dev.lewischan.weatherbot.core.domain.ExternalPlatform
 import dev.lewischan.weatherbot.core.service.UserDefaultLocationService
+import dev.lewischan.weatherbot.core.service.UserService
 import dev.lewischan.weatherbot.core.test.BaseIntTest
-import dev.lewischan.weatherbot.platforms.telegram.service.TelegramUserService
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.mockk.clearMocks
@@ -18,7 +19,7 @@ import java.security.SecureRandom
 class SetDefaultLocationCommandHandlerIntTest(
     private val setDefaultLocationCommandHandler: CommandHandler,
     private val bot: Bot,
-    private val telegramUserService: TelegramUserService,
+    private val userService: UserService,
     private val userDefaultLocationService: UserDefaultLocationService
 ) : BaseIntTest({
 
@@ -47,7 +48,7 @@ class SetDefaultLocationCommandHandlerIntTest(
         test("it should create user and save default location") {
             setDefaultLocationCommandHandler.execute(message)
 
-            val user = telegramUserService.findByExternalUserId(userId)
+            val user = userService.findByExternalUserId(ExternalPlatform.TELEGRAM, userId.toString())
             user shouldNotBe null
 
             val defaultLocation = userDefaultLocationService.findByUserId(user!!.id)
@@ -69,7 +70,7 @@ class SetDefaultLocationCommandHandlerIntTest(
         }
 
         test("when user already exists, it should just save default location") {
-            val user = telegramUserService.findByExternalUserId(userId)
+            val user = userService.findByExternalUserId(ExternalPlatform.TELEGRAM, userId.toString())
             user shouldNotBe null
 
             setDefaultLocationCommandHandler.execute(message)

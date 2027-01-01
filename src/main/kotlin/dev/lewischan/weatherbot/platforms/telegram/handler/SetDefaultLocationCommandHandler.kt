@@ -3,17 +3,18 @@ package dev.lewischan.weatherbot.platforms.telegram.handler
 import com.github.kotlintelegrambot.entities.ChatId
 import com.github.kotlintelegrambot.entities.Message
 import com.github.kotlintelegrambot.entities.ReplyParameters
+import dev.lewischan.weatherbot.core.domain.ExternalPlatform
 import dev.lewischan.weatherbot.core.location.LocationService
 import dev.lewischan.weatherbot.core.service.UserDefaultLocationService
+import dev.lewischan.weatherbot.core.service.UserService
 import dev.lewischan.weatherbot.platforms.telegram.extension.replyMessage
-import dev.lewischan.weatherbot.platforms.telegram.service.TelegramUserService
 import org.springframework.stereotype.Component
 
 @Component
 class SetDefaultLocationCommandHandler(
     val userDefaultLocationService: UserDefaultLocationService,
     val locationService: LocationService,
-    val telegramUserService: TelegramUserService
+    val userService: UserService
 ) : CommandHandler() {
     override val command: String = "s"
     override val description: String = "Set a default location for weather requests"
@@ -41,9 +42,7 @@ class SetDefaultLocationCommandHandler(
             return
         }
 
-        val externalUserId = message.from!!.id
-        val user = telegramUserService.findByExternalUserId(externalUserId)
-            ?: telegramUserService.createUser(externalUserId)
+        val user = userService.findOrCreateUser(ExternalPlatform.TELEGRAM, message.from!!.id.toString())
 
         userDefaultLocationService.save(user.id, geocodeLocation)
         getBot().replyMessage(
